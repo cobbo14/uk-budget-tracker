@@ -69,6 +69,8 @@ export interface TaxRules {
   // Business Asset Disposal Relief (BADR)
   badrRate: number                        // BADR CGT rate for the year
   badrLifetimeAllowance: number           // always 1,000,000
+  // Venture Capital Trust income tax relief rate on new subscriptions
+  vctReliefRate: number                   // 30% to 2025/26; 20% from 6 Apr 2026 (FA 2026)
   // Personal Savings Allowance
   savingsAllowanceBasic: number           // £1,000 for basic rate taxpayers
   savingsAllowanceHigher: number          // £500 for higher rate taxpayers

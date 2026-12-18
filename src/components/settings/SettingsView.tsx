@@ -921,14 +921,14 @@ export function SettingsView() {
         <CardHeader>
           <CardTitle className="text-base">EIS / SEIS / VCT Investment Relief</CardTitle>
           <CardDescription>
-            Income tax relief on qualifying investments: SEIS 50% (max £200k), EIS 30% (max £1m), VCT 30% (max £200k). Relief is capped at your income tax liability.
+            Income tax relief on qualifying investments: SEIS 50% (max £200k), EIS 30% (max £1m), VCT {(rules.vctReliefRate * 100).toFixed(0)}% (max £200k). Relief is capped at your income tax liability.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-1.5 w-full max-w-xs sm:max-w-sm">
             <Label htmlFor="seis">
               SEIS investment this year (£)
-              <HelpTooltip content="Enterprise Investment Scheme (30%), SEIS (50%), and Venture Capital Trusts (30%) offer income tax relief on qualifying investments." />
+              <HelpTooltip content="Enterprise Investment Scheme (30%), SEIS (50%), and Venture Capital Trusts (20% from 6 April 2026; 30% before) offer income tax relief on qualifying investments." />
             </Label>
             <Input
               id="seis"

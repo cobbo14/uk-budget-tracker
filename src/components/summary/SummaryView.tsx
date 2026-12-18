@@ -444,7 +444,7 @@ export function SummaryView({ showMonthly, onShowMonthlyChange }: SummaryViewPro
                 <>
                   {t.seisRelief > 0 && <Row label="SEIS Relief (50%)" value={`−${formatCurrency(v(t.seisRelief))}`} highlight="green" indent showBonusCol={showBonusCol} />}
                   {t.eisRelief > 0 && <Row label="EIS Relief (30%)" value={`−${formatCurrency(v(t.eisRelief))}`} highlight="green" indent showBonusCol={showBonusCol} />}
-                  {t.vctRelief > 0 && <Row label="VCT Relief (30%)" value={`−${formatCurrency(v(t.vctRelief))}`} highlight="green" indent showBonusCol={showBonusCol} />}
+                  {t.vctRelief > 0 && <Row label={`VCT Relief (${(rules.vctReliefRate * 100).toFixed(0)}%)`} value={`−${formatCurrency(v(t.vctRelief))}`} highlight="green" indent showBonusCol={showBonusCol} />}
                 </>
               )}
               {t.hicbc > 0 && (

@@ -25,12 +25,11 @@ export function resolveSalarySacrificeItem(
 const _taxCache = new Map<string, TaxSummary>()
 const _TAX_CACHE_MAX = 512
 
-// EIS / SEIS / VCT relief rates and investment limits
+// EIS / SEIS relief rates and investment limits (VCT rate is per tax year — rules.vctReliefRate)
 const SEIS_RELIEF_RATE = 0.50
 const SEIS_INVESTMENT_LIMIT = 200_000
 const EIS_RELIEF_RATE = 0.30
 const EIS_INVESTMENT_LIMIT = 1_000_000
-const VCT_RELIEF_RATE = 0.30
 const VCT_INVESTMENT_LIMIT = 200_000
 
 /** Carry-forward amounts clamped per year to that year's historic Annual
@@ -399,7 +398,7 @@ export function calculateTax(
     Math.max(0, incomeTax - seisRelief),
   )
   const vctRelief = Math.min(
-    Math.min(settings.vctInvestment ?? 0, VCT_INVESTMENT_LIMIT) * VCT_RELIEF_RATE,
+    Math.min(settings.vctInvestment ?? 0, VCT_INVESTMENT_LIMIT) * rules.vctReliefRate,
     Math.max(0, incomeTax - seisRelief - eisRelief),
   )
   const incomeTaxAfterRelief = Math.max(0, incomeTax - seisRelief - eisRelief - vctRelief - bondTopSlicingRelief - bondBasicRateCredit)
@@ -577,9 +576,12 @@ export function calculateTax(
   let regularCgt = 0
   if (regularTaxableGain > 0) {
     // CGT uses remaining basic rate band (after income + dividends, including
-    // the band space consumed by the dividend nil-rate allowance)
+    // the band space consumed by the dividend nil-rate allowance). Gains
+    // qualifying for BADR are treated as the lowest part of the gains, so they
+    // use up unused basic rate band before non-qualifying gains (HMRC HS275).
     const basicRateBandTop = englandAdjustedBands[0].to
     const bandUsed = taxableNonDividendIncome + taxableSavings + dividendAfterAllowance + dividendAllowanceUsed
+      + qualifyingBadrGain
     const remainingBasicRate = Math.max(0, basicRateBandTop - bandUsed)
     const basicRatePortion = Math.min(regularTaxableGain, remainingBasicRate)
     const higherRatePortion = regularTaxableGain - basicRatePortion

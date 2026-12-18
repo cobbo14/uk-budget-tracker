@@ -76,6 +76,9 @@ const rules: TaxRules = {
   // Business Asset Disposal Relief (BADR) — increases to 18% from 6 Apr 2026
   badrRate: 0.18,
   badrLifetimeAllowance: 1_000_000,
+  // VCT income tax relief cut from 30% to 20% for shares issued on or after
+  // 6 Apr 2026 (Finance Act 2026, amending ITA 2007 s.263)
+  vctReliefRate: 0.20,
   // Personal Savings Allowance
   savingsAllowanceBasic: 1000,
   savingsAllowanceHigher: 500,

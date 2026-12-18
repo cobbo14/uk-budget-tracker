@@ -45,7 +45,7 @@ export function EisSeisTaxReliefGuide() {
           <Table
             headers={['Feature', 'EIS', 'SEIS', 'VCT']}
             rows={[
-              ['Income tax relief', '30%', '50%', '30%'],
+              ['Income tax relief', '30%', '50%', '20% (30% before 6 Apr 2026)'],
               ['Annual investment limit', '£1,000,000 (£2m for knowledge-intensive)', '£200,000', '£200,000'],
               ['Minimum holding period', '3 years', '3 years', '5 years'],
               ['CGT exemption on gains', 'Yes (after 3 years)', 'Yes (after 3 years)', 'Yes'],
@@ -120,9 +120,13 @@ export function EisSeisTaxReliefGuide() {
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
             VCTs are listed funds that invest in a portfolio of small companies. They
-            offer <strong>30% income tax relief</strong> on new shares (up to £200,000
+            offer <strong>20% income tax relief</strong> on new shares (up to £200,000
             per year), <strong>tax-free dividends</strong>, and <strong>CGT-free
             gains</strong> on disposal.
+          </p>
+          <p>
+            The upfront relief was cut from 30% to 20% for VCT shares issued on or
+            after 6 April 2026. Shares subscribed for before then keep 30% relief.
           </p>
           <p>
             Unlike EIS/SEIS, VCTs are managed funds, so you do not choose individual

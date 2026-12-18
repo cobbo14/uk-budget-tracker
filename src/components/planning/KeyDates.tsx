@@ -27,17 +27,17 @@ export function KeyDates() {
   const { incomeSources, settings, taxSummary } = useBudget()
   const [firstYear, setFirstYear] = useState(false)
 
-  const hasSelfEmployment = incomeSources.some(s => s.type === 'self-employment')
+  // Self Assessment timeline applies to sole traders and landlords alike
+  const hasSelfEmployment = incomeSources.some(s => s.type === 'self-employment' || s.type === 'rental')
 
-  // MTD for ITSA: from 2026-27 for income >£50k, from 2027-28 for income >£30k
-  // Qualifying income = gross self-employment + property (rental) income before expenses
+  // MTD for ITSA: from 2026-27 for income >£50k, 2027-28 >£30k, 2028-29 >£20k.
+  // Qualifying income = gross self-employment + property (rental) income before
+  // expenses — landlords with no trade are in scope too.
   const startYear = hasSelfEmployment ? parseInt(settings.taxYear.split('-')[0]) : 0
   const mtdQualifyingIncome = taxSummary.selfEmploymentGross + taxSummary.rentalGross
-  const mtdApplies = hasSelfEmployment && (
-    (startYear >= 2026 && mtdQualifyingIncome > 50000) ||
-    (startYear >= 2027 && mtdQualifyingIncome > 30000)
-  )
-  const mtdThreshold = startYear >= 2027 ? '£30,000' : '£50,000'
+  const mtdThresholdAmount = startYear >= 2028 ? 20000 : startYear >= 2027 ? 30000 : 50000
+  const mtdApplies = hasSelfEmployment && startYear >= 2026 && mtdQualifyingIncome > mtdThresholdAmount
+  const mtdThreshold = `£${mtdThresholdAmount.toLocaleString('en-GB')}`
 
   const dates = useMemo(() => {
     if (!hasSelfEmployment) return []
@@ -141,7 +141,7 @@ export function KeyDates() {
       <div>
         <h3 className="text-base font-semibold">Key Reporting Dates</h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Important HMRC deadlines for self-employed taxpayers in the {settings.taxYear} tax year.
+          Important HMRC deadlines for self-employed taxpayers and landlords in the {settings.taxYear} tax year.
         </p>
       </div>
       <Card>
@@ -150,7 +150,7 @@ export function KeyDates() {
             <CardTitle className="text-sm">Tax year {settings.taxYear} timeline</CardTitle>
             <div className="flex items-center gap-2">
               <Label htmlFor="first-year-toggle" className="text-xs text-muted-foreground cursor-pointer">
-                First year trading
+                First year in Self Assessment
               </Label>
               <Switch
                 id="first-year-toggle"
@@ -228,7 +228,7 @@ export function KeyDates() {
             <div className="rounded-md bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 px-3 py-2 mt-3">
               <p className="text-xs font-medium text-violet-800 dark:text-violet-300">Making Tax Digital for Income Tax</p>
               <p className="text-xs text-violet-700 dark:text-violet-400 mt-0.5">
-                Your combined self-employment and property income exceeds {mtdThreshold}, so you must submit
+                Your combined gross self-employment and property income exceeds {mtdThreshold}, so you must submit
                 quarterly updates using MTD-compatible software from {settings.taxYear}. (Based on this
                 year&rsquo;s figures — HMRC actually assesses the return filed for an earlier year.)
               </p>

@@ -625,7 +625,9 @@ describe('calculateTax — 2025/26 rules', () => {
       // taxableBadrGainFull = £500,000 − £3,000 AEA = £497,000
       // qualifyingBadrGain = min(£497,000, £200,000) = £200,000; overLimit = £297,000
       // badrTax = £200,000 × 14% = £28,000
-      // regularCgt: £37,700 × 18% + £259,300 × 24% = £6,786 + £62,232 = £69,018
+      // The £200,000 qualifying gain uses up the whole £37,700 basic rate band
+      // first (BADR gains are the lowest slice), so the over-limit gain is all
+      // at the higher rate: regularCgt = £297,000 × 24% = £71,280
       const result = calculateTax(
         [],
         settings({ badrLifetimeUsed: 800000 }),
@@ -634,7 +636,66 @@ describe('calculateTax — 2025/26 rules', () => {
       )
       expectGBP(result.badrGains, 200000)
       expectGBP(result.badrTax, 28000)
-      expectGBP(result.capitalGainsTax, 97018)
+      expectGBP(result.capitalGainsTax, 99280)
+    })
+
+    it('BADR gains use up the basic rate band before non-BADR gains (2026/27)', () => {
+      // Salary £30,000 → taxable income £17,430; unused basic band £20,270
+      // Non-BADR gain £23,000 − £3,000 AEA = £20,000; BADR gain £50,000
+      // BADR: £50,000 × 18% = £9,000, and it absorbs the full £20,270 of band
+      // Non-BADR: no basic band left → £20,000 × 24% = £4,800
+      // Total CGT = £13,800 (not £12,600 from taxing non-BADR gains at 18%)
+      const result = calculateTax(
+        [employment(30000)],
+        settings({ taxYear: '2026-27' }),
+        rules2627,
+        [gain(50000, 0, true, false, '1'), gain(23000, 0, false, false, '2')],
+      )
+      expectGBP(result.badrTax, 9000)
+      expectGBP(result.capitalGainsTax, 13800)
+    })
+
+    it('non-BADR gains still get any basic band left after BADR gains', () => {
+      // No income: basic band £37,700. BADR £20,000 (2025/26, 14%) uses £20,000
+      // Non-BADR £33,000 − £3,000 AEA = £30,000: £17,700 at 18% + £12,300 at 24%
+      // = £3,186 + £2,952 = £6,138; BADR tax £2,800 → total £8,938
+      const result = calculateTax([], defaultSettings, rules, [
+        gain(20000, 0, true, false, '1'),
+        gain(33000, 0, false, false, '2'),
+      ])
+      expectGBP(result.badrTax, 2800)
+      expectGBP(result.capitalGainsTax, 8938)
+    })
+  })
+
+  // ── VCT relief rate by tax year ───────────────────────────────────────────
+
+  describe('VCT income tax relief', () => {
+    // Salary £60,000: £37,700 × 20% + £9,730 × 40% = £7,540 + £3,892 = £11,432
+    it('gives 30% relief in 2025/26', () => {
+      const result = calculateTax([employment(60000)], settings({ vctInvestment: 10000 }), rules)
+      expectGBP(result.vctRelief, 3000)
+      expectGBP(result.incomeTax, 8432)
+    })
+
+    it('gives 20% relief from 6 April 2026 (2026/27)', () => {
+      const result = calculateTax(
+        [employment(60000)],
+        settings({ taxYear: '2026-27', vctInvestment: 10000 }),
+        rules2627,
+      )
+      expectGBP(result.vctRelief, 2000)
+      expectGBP(result.incomeTax, 9432)
+    })
+
+    it('caps relief at the £200,000 investment limit (2026/27)', () => {
+      // Salary £300,000 — tax far exceeds the £40,000 maximum relief
+      const result = calculateTax(
+        [employment(300000)],
+        settings({ taxYear: '2026-27', vctInvestment: 250000 }),
+        rules2627,
+      )
+      expectGBP(result.vctRelief, 40000)
     })
   })
 

@@ -76,6 +76,8 @@ const rules: TaxRules = {
   // Business Asset Disposal Relief (BADR) — Autumn Budget 2024: 14% from 6 Apr 2025
   badrRate: 0.14,
   badrLifetimeAllowance: 1_000_000,
+  // VCT income tax relief (30% for shares issued before 6 Apr 2026)
+  vctReliefRate: 0.30,
   // Personal Savings Allowance
   savingsAllowanceBasic: 1000,
   savingsAllowanceHigher: 500,
