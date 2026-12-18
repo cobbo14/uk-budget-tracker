@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { calculateTax } from './taxCalculations'
 import rules from '@/taxRules/2025-26'
 import rules2627 from '@/taxRules/2026-27'
-import type { IncomeSource, GainSource, AppSettings } from '@/types'
+import type { IncomeSource, GainSource, AppSettings, SalarySacrificeItem } from '@/types'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1625,5 +1625,159 @@ describe('pension carry-forward — oldest-first consumption and expiry', () => 
     )
     expect(r.carryForwardUsedByYear.threeYearsAgo).toBe(60000)
     expect(r.annualAllowanceExcess).toBe(10000)
+  })
+})
+
+// ─── Salary sacrifice: OpRA, benefit-linked sacrifice, employer NI pass-on ──
+
+describe('salary sacrifice taxation by type (2026/27)', () => {
+  const s2627 = (overrides: Partial<AppSettings> = {}) => settings({ taxYear: '2026-27', ...overrides })
+  const job = (grossAmount: number, items: SalarySacrificeItem[]): IncomeSource =>
+    ({ id: 'j', name: 'Job', type: 'employment', grossAmount, salarySacrificeItems: items })
+  const item = (type: SalarySacrificeItem['type'], annualAmount: number, extra: Partial<SalarySacrificeItem> = {}): SalarySacrificeItem =>
+    ({ id: `${type}-${annualAmount}`, type, name: type, annualAmount, amountType: 'flat', ...extra })
+
+  describe('OpRA benefits save NI only', () => {
+    it('taxes the salary given up when no benefit value is entered', () => {
+      // £40,000 salary, £2,000 gym sacrifice
+      // Income tax: taxable pay £40,000 − £2,000 + £2,000 OpRA = £40,000
+      //   (£40,000 − £12,570) × 20% = £5,486 (same as no sacrifice)
+      // NI: (£38,000 − £12,570) × 8% = £2,034.40 (saves £160)
+      // Net: £40,000 − £2,000 sacrificed − £7,520.40 tax = £30,479.60
+      const r = calculateTax([job(40000, [item('otherBenefit', 2000)])], s2627(), rules2627)
+      expectGBP(r.incomeTax, 5486)
+      expectGBP(r.nationalInsurance, 2034.40)
+      expectGBP(r.bikTotal, 2000)
+      expectGBP(r.adjustedNetIncome, 40000)
+      expectGBP(r.netIncome, 30479.60)
+    })
+
+    it('taxes the benefit value when it exceeds the salary given up', () => {
+      // £1,000 sacrificed for a benefit worth £1,500
+      // Taxable: £40,000 − £1,000 + £1,500 = £40,500 → £27,930 × 20% = £5,586
+      // NI: (£39,000 − £12,570) × 8% = £2,114.40
+      const r = calculateTax([job(40000, [item('otherBenefit', 1000, { benefitValue: 1500 })])], s2627(), rules2627)
+      expectGBP(r.incomeTax, 5586)
+      expectGBP(r.nationalInsurance, 2114.40)
+    })
+
+    it('treats an unmigrated legacy "other" item as an OpRA benefit', () => {
+      const r = calculateTax([job(40000, [item('other', 2000)])], s2627(), rules2627)
+      expectGBP(r.incomeTax, 5486)
+      expectGBP(r.nationalInsurance, 2034.40)
+    })
+  })
+
+  describe('OpRA-exempt and pay-reduction types save Income Tax and NI', () => {
+    it('holiday purchase reduces taxable and NI-able pay', () => {
+      // Pay £38,500: IT £25,930 × 20% = £5,186; NI £25,930 × 8% = £2,074.40
+      const r = calculateTax([job(40000, [item('holidayPurchase', 1500)])], s2627(), rules2627)
+      expectGBP(r.incomeTax, 5186)
+      expectGBP(r.nationalInsurance, 2074.40)
+      expect(r.bikTotal).toBe(0)
+    })
+
+    it('legacy childcare vouchers reduce taxable and NI-able pay', () => {
+      // £1,456 (£28/week): pay £38,544 → £25,974 × 20% = £5,194.80; × 8% = £2,077.92
+      const r = calculateTax([job(40000, [item('childcareVouchers', 1456)])], s2627(), rules2627)
+      expectGBP(r.incomeTax, 5194.80)
+      expectGBP(r.nationalInsurance, 2077.92)
+    })
+  })
+
+  describe('electric car sacrifice adds the car benefit', () => {
+    // £60,000 salary, £6,000/yr EV lease via sacrifice, P11D value £40,000
+    it('uses the year\'s zero-emission BIK rate (4% in 2026/27)', () => {
+      // Car benefit £40,000 × 4% = £1,600; taxable pay £54,000 + £1,600 = £55,600
+      // IT: £37,700 × 20% + (£43,030 − £37,700) × 40% = £7,540 + £2,132 = £9,672
+      // NI on £54,000: £37,700 × 8% + £3,730 × 2% = £3,016 + £74.60 = £3,090.60
+      const r = calculateTax([job(60000, [item('electricVehicle', 6000, { p11dValue: 40000 })])], s2627(), rules2627)
+      expectGBP(r.bikTotal, 1600)
+      expectGBP(r.adjustedNetIncome, 55600)
+      expectGBP(r.incomeTax, 9672)
+      expectGBP(r.nationalInsurance, 3090.60)
+    })
+
+    it('uses 3% in 2025/26', () => {
+      // Benefit £1,200; taxable £55,200 → £7,540 + £4,930 × 40% = £9,512
+      const r = calculateTax([job(60000, [item('electricVehicle', 6000, { p11dValue: 40000 })])], settings(), rules)
+      expectGBP(r.bikTotal, 1200)
+      expectGBP(r.incomeTax, 9512)
+    })
+
+    it('honours a BIK rate override', () => {
+      // 2%: benefit £800; taxable £54,800 → £7,540 + £4,530 × 40% = £9,352
+      const r = calculateTax(
+        [job(60000, [item('electricVehicle', 6000, { p11dValue: 40000, bikRate: 2 })])], s2627(), rules2627)
+      expectGBP(r.bikTotal, 800)
+      expectGBP(r.incomeTax, 9352)
+    })
+
+    it('adds no benefit when no P11D value is given', () => {
+      // Taxable £54,000 → £7,540 + £3,730 × 40% = £9,032
+      const r = calculateTax([job(60000, [item('electricVehicle', 6000)])], s2627(), rules2627)
+      expect(r.bikTotal).toBe(0)
+      expectGBP(r.incomeTax, 9032)
+    })
+  })
+
+  describe('employer NI pass-on', () => {
+    it('adds the employer\'s 15% NI saving to the pension at 100% pass-on', () => {
+      // £5,000 pension sacrifice on £50,000: employer saves £5,000 × 15% = £750
+      const r = calculateTax([job(50000, [item('pension', 5000)])], s2627({ employerNiPassOnPercent: 100 }), rules2627)
+      expectGBP(r.employerNiPassOn, 750)
+      expectGBP(r.employerPensionFunding, 750)
+      expectGBP(r.totalPensionFunding, 5750)
+    })
+
+    it('passes on a partial share', () => {
+      const r = calculateTax([job(50000, [item('pension', 5000)])], s2627({ employerNiPassOnPercent: 50 }), rules2627)
+      expectGBP(r.employerNiPassOn, 375)
+    })
+
+    it('passes nothing on by default', () => {
+      const r = calculateTax([job(50000, [item('pension', 5000)])], s2627(), rules2627)
+      expect(r.employerNiPassOn).toBe(0)
+      expectGBP(r.totalPensionFunding, 5000)
+    })
+
+    it('only counts the saving above the £5,000 secondary threshold', () => {
+      // £8,000 pay, £5,000 sacrifice: pay above ST falls £3,000 → £0; saving £450
+      const r = calculateTax([job(8000, [item('pension', 5000)])], s2627({ employerNiPassOnPercent: 100 }), rules2627)
+      expectGBP(r.employerNiPassOn, 450)
+    })
+
+    it('takes non-pension sacrifice off first', () => {
+      // £9,000 pay, £3,000 cycle → £6,000; pension £3,000 → £3,000
+      // Pension saving: (£6,000 − £5,000) × 15% = £150
+      const r = calculateTax(
+        [job(9000, [item('cycleToWork', 3000), item('pension', 3000)])],
+        s2627({ employerNiPassOnPercent: 100 }),
+        rules2627,
+      )
+      expectGBP(r.employerNiPassOn, 150)
+    })
+
+    it('clamps pass-on above 100%', () => {
+      const r = calculateTax([job(50000, [item('pension', 5000)])], s2627({ employerNiPassOnPercent: 250 }), rules2627)
+      expectGBP(r.employerNiPassOn, 750)
+    })
+  })
+
+  describe('pension sacrifice NI cap (from 2029/30)', () => {
+    // Synthetic rules: the £2,000 cap is legislated but not yet in a supported
+    // year. A distinct label keeps the result cache from serving 2026/27 results.
+    const capped = { ...rules2627, label: 'cap-test', pensionSacrificeNicCap: 2000 }
+
+    it('keeps pension sacrifice above the cap NI-able, but still relieves Income Tax', () => {
+      // £50,000, £5,000 pension sacrifice. NI-able: £50,000 − £2,000 = £48,000
+      // NI: (£48,000 − £12,570) × 8% = £2,834.40
+      // IT on £45,000: £32,430 × 20% = £6,486
+      // Employer saving only on £2,000: £300
+      const r = calculateTax([job(50000, [item('pension', 5000)])], s2627({ employerNiPassOnPercent: 100 }), capped)
+      expectGBP(r.nationalInsurance, 2834.40)
+      expectGBP(r.incomeTax, 6486)
+      expectGBP(r.employerNiPassOn, 300)
+    })
   })
 })

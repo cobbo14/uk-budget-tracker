@@ -21,6 +21,29 @@ export function resolveSalarySacrificeItem(
   return item.annualAmount
 }
 
+/** Taxable benefit (£/yr) that a sacrifice item puts back into employment
+ *  income for Income Tax:
+ *  - electricVehicle: the company car benefit, P11D value × BIK rate (only when
+ *    a P11D value is given — otherwise enter the car as a Benefit in Kind)
+ *  - otherBenefit (and legacy 'other'): OpRA — the higher of the salary given up
+ *    and the benefit's own taxable value, so the sacrifice saves no Income Tax
+ *  - everything else: nil (OpRA-exempt or a genuine pay reduction) */
+export function sacrificeItemTaxableBenefit(
+  item: SalarySacrificeItem,
+  source: Pick<IncomeSource, 'grossAmount' | 'bonus'>,
+  rules: TaxRules,
+): number {
+  if (item.type === 'electricVehicle') {
+    if (!item.p11dValue || item.p11dValue <= 0) return 0
+    const rate = item.bikRate != null ? item.bikRate / 100 : rules.evBikRate
+    return item.p11dValue * rate
+  }
+  if (item.type === 'otherBenefit' || item.type === 'other') {
+    return Math.max(resolveSalarySacrificeItem(item, source, rules), item.benefitValue ?? 0)
+  }
+  return 0
+}
+
 // Result cache — avoids repeated calculations in planning loops (pension chart, what-if, etc.)
 const _taxCache = new Map<string, TaxSummary>()
 const _TAX_CACHE_MAX = 512
@@ -91,7 +114,7 @@ export function calculateTax(
   // Strip settings that never affect the tax result (denylist fails safe:
   // an unknown new key still busts the cache rather than serving stale results)
   const {
-    pensionProjection: _pp, isaContributions: _ic, taxCode: _tc,
+    pensionProjection: _pp, isaContributions: _ic, taxCode: _tc, sacrificePlanner: _sp,
     previousYearSaTaxBill: _pb, partnerIncome: _pi,
     ...taxRelevantSettings
   } = settings
@@ -133,12 +156,17 @@ export function calculateTax(
   // effectiveEmploymentGross: employment pay after salary sacrifice (pre-BIK)
   const effectiveEmploymentGross = Math.max(0, employmentGross - totalSalarySacrifice)
   // --- Benefits in Kind (P11D) ---
-  const totalBIK = employmentSources.reduce((sum, s) =>
+  // Entered BIK items, plus the taxable benefits that sacrifice arrangements
+  // create (EV car benefit; OpRA amounts for non-exempt benefits)
+  const enteredBIK = employmentSources.reduce((sum, s) =>
     sum + (s.benefitsInKind ?? []).reduce((a, i) => {
       // Company car: taxable benefit = P11D value × BIK rate %
       if (i.type === 'companyCar' && i.bikRate != null) return a + i.annualValue * (i.bikRate / 100)
       return a + i.annualValue
     }, 0), 0)
+  const sacrificeTaxableBenefits = employmentSources.reduce((sum, s) =>
+    sum + (s.salarySacrificeItems ?? []).reduce((a, i) => a + sacrificeItemTaxableBenefit(i, s, rules), 0), 0)
+  const totalBIK = enteredBIK + sacrificeTaxableBenefits
   // effectiveEmploymentGrossForIT: used for Income Tax (BIK adds to taxable income)
   const effectiveEmploymentGrossForIT = effectiveEmploymentGross + totalBIK
   const selfEmploymentGross = selfEmploymentSources.reduce((sum, s) => sum + s.grossAmount, 0)
@@ -457,12 +485,27 @@ export function calculateTax(
 
   // --- National Insurance ---
   // Class 1 (employment) — calculated per employment: unlike income tax, each job
-  // gets its own primary threshold and UEL. Salary sacrifice reduces NI-able
-  // earnings; BIK does not attract employee NI.
+  // gets its own primary threshold and UEL. Every type of salary sacrifice
+  // reduces NI-able earnings (OpRA benefits attract employer Class 1A, not
+  // employee NI); BIK does not attract employee NI. Pension sacrifice above
+  // rules.pensionSacrificeNicCap stays NI-able.
   let class1NILowerBandTax = 0
   let class1NIUpperBandTax = 0
+  // Employer secondary NI saved by the NI-relieved pension sacrifice. Other
+  // sacrifice is taken off first, so the pension saving is the marginal one.
+  let employerNiSavedOnPension = 0
   for (const s of employmentSources) {
-    const niable = Math.max(0, s.grossAmount + (s.bonus ?? 0) - sourceSalarySacrifice(s))
+    const items = s.salarySacrificeItems ?? []
+    const pensionSacrifice = items.filter(i => i.type === 'pension')
+      .reduce((a, i) => a + resolveSalarySacrificeItem(i, s, rules), 0)
+    const otherSacrifice = items.filter(i => i.type !== 'pension')
+      .reduce((a, i) => a + resolveSalarySacrificeItem(i, s, rules), 0)
+    const pensionNiRelieved = Math.min(pensionSacrifice, rules.pensionSacrificeNicCap)
+    const payAfterOther = Math.max(0, s.grossAmount + (s.bonus ?? 0) - otherSacrifice)
+    const niable = Math.max(0, payAfterOther - pensionNiRelieved)
+    const st = rules.employerNiSecondaryThreshold
+    employerNiSavedOnPension += rules.employerNiRate
+      * (Math.max(0, payAfterOther - st) - Math.max(0, niable - st))
     if (niable > rules.niPrimaryThreshold) {
       const lowerBand = Math.min(niable, rules.niUpperEarningsLimit) - rules.niPrimaryThreshold
       const upperBand = Math.max(0, niable - rules.niUpperEarningsLimit)
@@ -611,6 +654,11 @@ export function calculateTax(
     return sum + s.employerPensionAmount
   }, 0)
   employerPension += perSourceEmployerPension
+  // Employer NI pass-on: share of the employer's NI saving on pension
+  // sacrifice that they add to the pension
+  const passOnShare = Math.min(100, Math.max(0, settings.employerNiPassOnPercent ?? 0)) / 100
+  const employerNiPassOn = employerNiSavedOnPension * passOnShare
+  employerPension += employerNiPassOn
   // Employer matching: matchRate% of workplace-route employee contributions
   // (salary sacrifice + net pay — SIPPs are not matched), capped at
   // matchCapPercent% of pre-sacrifice employment pay
@@ -737,6 +785,7 @@ export function calculateTax(
     vctRelief,
     blindPersonsAllowanceApplied,
     employerPensionFunding: employerPension,
+    employerNiPassOn,
     employerMatchAmount,
     totalPensionFunding,
     effectiveAnnualAllowance,

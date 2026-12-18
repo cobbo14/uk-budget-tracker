@@ -222,6 +222,16 @@ export function HelpView() {
             contributions unlock extra tax relief.
           </li>
           <li>
+            <strong>Salary sacrifice optimiser</strong> &mdash; works out how much
+            pay to sacrifice into your pension this tax year, counting taxable
+            benefits (company car, private medical) toward your thresholds and
+            keeping your cash pay above the minimum wage. It suggests targets
+            &mdash; leaving the 60% zone, keeping Child Benefit, getting the most
+            relief per £1, or staying within a take-home budget &mdash; and turns
+            the yearly figure into an amount per payslip, or a bonus sacrifice,
+            for the rest of the year.
+          </li>
+          <li>
             <strong>Tax year comparison</strong> &mdash; side-by-side comparison
             of your tax position under current and next year&rsquo;s rules.
           </li>

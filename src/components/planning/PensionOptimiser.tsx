@@ -360,7 +360,7 @@ export function PensionOptimiser() {
                         <div className="text-xs text-muted-foreground">{m.note}</div>
                         {m.employerBonus > 0 && (
                           <div className="text-xs text-emerald-600 dark:text-emerald-400">
-                            + {formatCurrency(Math.round(m.employerBonus))} employer match
+                            + {formatCurrency(Math.round(m.employerBonus))} employer money
                           </div>
                         )}
                         <Button

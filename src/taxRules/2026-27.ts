@@ -29,6 +29,12 @@ const rules: TaxRules = {
   niUpperEarningsLimit: 50270,   // frozen until 2031
   niRateLower: 0.08,
   niRateUpper: 0.02,
+  niLowerEarningsLimit: 6708,        // £129/week
+  employerNiRate: 0.15,
+  employerNiSecondaryThreshold: 5000,
+  pensionSacrificeNicCap: Infinity,  // £2,000 cap only from 6 Apr 2029
+  nationalLivingWageHourly: 12.71,   // up from £12.21
+  evBikRate: 0.04,                   // zero-emission cars, up from 3%
   selfEmployedClass4LowerThreshold: 12570,
   selfEmployedClass4UpperThreshold: 50270,
   selfEmployedClass4Lower: 0.06,

@@ -31,8 +31,9 @@ export function SalarySacrificeGuide() {
           <p>
             Unlike relief-at-source pension contributions (where you contribute from net pay
             and the pension provider reclaims 20% basic rate tax), salary sacrifice also
-            saves you <strong>employee National Insurance at 8%</strong> and often saves your
-            employer 13.8% employer NI too.
+            saves you <strong>employee National Insurance</strong> (8%, or 2% above £50,270) and
+            saves your employer 15% employer NI too &mdash; some employers pass part or all of
+            that saving into your pension.
           </p>
           <p>
             Your employer pays the sacrificed amount directly into your pension. The total
@@ -55,12 +56,15 @@ export function SalarySacrificeGuide() {
             headers={['Tax band', 'Income Tax saved', 'Employee NI saved', 'Total saved', 'Cost to you']}
             rows={[
               ['Basic Rate (20%)', '£200', '£80', '£280', '£720'],
-              ['Higher Rate (40%)', '£400', '£80', '£480', '£520'],
+              ['Higher Rate (40%)', '£400', '£20*', '£420', '£580'],
+              ['£100,000–£125,140 (60% zone)', '£600', '£20*', '£620', '£380'],
               ['Additional Rate (45%)', '£450', '£20*', '£470', '£530'],
             ]}
           />
           <p className="text-xs">
-            * Above the Upper Earnings Limit (£50,270), employee NI is 2% rather than 8%.
+            * Higher-rate tax starts at £50,270 &mdash; the same point employee NI drops from 8% to
+            2% (the Upper Earnings Limit). Scottish taxpayers pay 42% from £43,663, so between there
+            and £50,270 they save 42% tax + 8% NI.
           </p>
           <p>
             Compare this with a personal pension contribution (relief at source): you get
@@ -101,28 +105,36 @@ export function SalarySacrificeGuide() {
       {/* Types of sacrifice */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Types of Salary Sacrifice</CardTitle>
+          <CardTitle className="text-lg">Which Schemes Save Tax?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            Pension is the most common use, but salary sacrifice can also be used for:
+            Every salary sacrifice saves National Insurance. Whether it also saves Income Tax depends
+            on what you get in return:
           </p>
-          <ul className="list-disc pl-5 space-y-1">
-            <li>
-              <strong>Cycle-to-work scheme</strong> &mdash; sacrifice spread over 12 months
-              to lease a bicycle and accessories, saving tax and NI on the cost.
-            </li>
-            <li>
-              <strong>Electric vehicle (EV) scheme</strong> &mdash; lease a new EV through
-              your employer. The benefit-in-kind rate for electric cars is just 3% (2025/26)
-              and 4% (2026/27), making this extremely tax-efficient compared
-              to a personal lease.
-            </li>
-            <li>
-              <strong>Childcare vouchers</strong> &mdash; legacy schemes (closed to new
-              joiners since October 2018) still save tax and NI for existing members.
-            </li>
-          </ul>
+          <Table
+            headers={['Scheme', 'Saves Income Tax?', 'Saves NI?', 'Notes']}
+            rows={[
+              ['Pension', 'Yes', 'Yes', 'Counts toward your Annual Allowance'],
+              ['Cycle to work', 'Yes', 'Yes', 'Bike and safety kit, usually over 12 months'],
+              ['Electric car (zero emission)', 'Yes, but the car is a taxable benefit', 'Yes', 'Benefit-in-kind of 3% of list price (2025/26), 4% (2026/27), 5% (2027/28)'],
+              ['Buying extra holiday', 'Yes', 'Yes', 'A genuine pay cut in exchange for leave'],
+              ['Childcare vouchers', 'Yes', 'Yes', 'Only schemes joined before October 2018; tax-free up to £55, £28 or £25 a week by tax band'],
+              ['Most other benefits', 'No', 'Yes', 'Gym, tech, health plans, cars over 75g/km — see below'],
+            ]}
+          />
+          <p>
+            Since April 2017 the <strong>optional remuneration rules</strong> (OpRA) mean most benefits
+            taken in exchange for salary are taxed on whichever is higher: the salary you give up, or
+            the benefit&rsquo;s normal taxable value. So sacrificing £1,000 for a gym membership still
+            leaves you paying Income Tax on £1,000 &mdash; you only save the NI. Pensions, pension
+            advice, cycle to work, workplace childcare and cars emitting 75g/km or less are exempt.
+          </p>
+          <p>
+            An electric car is good value because its benefit-in-kind rate is low: a £40,000 car at
+            4% adds £1,600 to your taxable income in 2026/27, while the whole lease is paid from
+            pre-tax, pre-NI salary.
+          </p>
         </CardContent>
       </Card>
 
@@ -135,8 +147,8 @@ export function SalarySacrificeGuide() {
           <ul className="list-disc pl-5 space-y-2">
             <li>
               <strong>Higher and additional rate taxpayers</strong> &mdash; the combined
-              tax and NI saving is largest. At 40% tax + 8% NI, you save 48p for every £1
-              sacrificed below the Upper Earnings Limit.
+              tax and NI saving is largest. At 40% tax + 2% NI, you save 42p for every £1
+              sacrificed (47p at the additional rate).
             </li>
             <li>
               <strong>Earners between £100,000 and £125,140</strong> &mdash; salary sacrifice
@@ -151,6 +163,11 @@ export function SalarySacrificeGuide() {
               £60,000 can avoid the High Income Child Benefit Charge if you or your partner
               claim Child Benefit.
             </li>
+            <li>
+              <strong>People with taxable benefits</strong> &mdash; a company car or private medical
+              insurance counts toward the £60,000 and £100,000 thresholds without adding any cash, so
+              you may need to sacrifice more than your salary alone suggests to get below them.
+            </li>
           </ul>
         </CardContent>
       </Card>
@@ -163,8 +180,23 @@ export function SalarySacrificeGuide() {
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <ul className="list-disc pl-5 space-y-2">
             <li>
-              <strong>National Minimum Wage</strong> &mdash; your post-sacrifice salary
-              must not fall below the NMW. Your employer should prevent this automatically.
+              <strong>National Minimum Wage</strong> &mdash; your post-sacrifice cash pay
+              must not fall below the minimum wage (£12.71 an hour for those 21 and over in
+              2026/27). Your employer should prevent this automatically.
+            </li>
+            <li>
+              <strong>Your State Pension record</strong> &mdash; if sacrifice takes a job&rsquo;s pay
+              below the Lower Earnings Limit (£6,708 in 2026/27), that job may stop giving you a
+              qualifying year.
+            </li>
+            <li>
+              <strong>When changes take effect</strong> &mdash; a new sacrifice only affects pay you
+              haven&rsquo;t received yet, and some schemes only allow changes at set times or after
+              a life event. To sacrifice a bonus, agree it before the bonus is paid.
+            </li>
+            <li>
+              <strong>The NI cap from April 2029</strong> &mdash; only the first £2,000 a year of
+              pension salary sacrifice will be free of NI. Income Tax relief is unaffected.
             </li>
             <li>
               <strong>Pension Annual Allowance</strong> &mdash; total pension contributions
@@ -189,9 +221,9 @@ export function SalarySacrificeGuide() {
       <Card>
         <CardContent className="pt-6 text-sm text-muted-foreground space-y-2">
           <p>
-            Model salary sacrifice and see the impact on your tax bill instantly.{' '}
-            <a href="#income" className="text-emerald-600 font-medium hover:underline">
-              Try the calculator &rarr;
+            Work out how much to sacrifice this tax year, with your taxable benefits included.{' '}
+            <a href="#planning" className="text-emerald-600 font-medium hover:underline">
+              Open the Salary Sacrifice Optimiser &rarr;
             </a>
           </p>
           <p>

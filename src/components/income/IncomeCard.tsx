@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { formatCurrency } from '@/utils/formatting'
-import { resolveSalarySacrificeItem } from '@/utils/taxCalculations'
+import { resolveSalarySacrificeItem, sacrificeItemTaxableBenefit } from '@/utils/taxCalculations'
 import { useBudget } from '@/hooks/useBudget'
 import { DELETE_INCOME, OPEN_EDIT_INCOME_DIALOG } from '@/store/actions'
 
@@ -40,10 +40,14 @@ export function IncomeCard({ source }: IncomeCardProps) {
 
   const totalSacrifice = (source.salarySacrificeItems ?? []).reduce((sum, i) =>
     sum + resolveSalarySacrificeItem(i, source, rules), 0)
+  // Taxable benefits created by sacrifice arrangements (EV car benefit, OpRA)
+  const sacrificeBenefits = (source.salarySacrificeItems ?? [])
+    .map(i => ({ id: i.id, name: i.name, amount: sacrificeItemTaxableBenefit(i, source, rules) }))
+    .filter(b => b.amount > 0)
   const totalBIK = (source.benefitsInKind ?? []).reduce((sum, i) => {
     if (i.type === 'companyCar' && i.bikRate != null) return sum + i.annualValue * (i.bikRate / 100)
     return sum + i.annualValue
-  }, 0)
+  }, 0) + sacrificeBenefits.reduce((sum, b) => sum + b.amount, 0)
 
   return (
     <div className="flex items-start justify-between rounded-lg border bg-card p-3 sm:p-4 sm:items-center">
@@ -101,9 +105,12 @@ export function IncomeCard({ source }: IncomeCardProps) {
             })}
           </div>
         )}
-        {totalBIK > 0 && source.benefitsInKind && source.benefitsInKind.length > 0 && (
+        {totalBIK > 0 && (
           <div className="mt-0.5 text-xs text-muted-foreground/70">
-            {source.benefitsInKind.map(i => {
+            {sacrificeBenefits.map(b => (
+              <span key={b.id} className="mr-2">{b.name} (taxable benefit): {formatCurrency(b.amount)}</span>
+            ))}
+            {(source.benefitsInKind ?? []).map(i => {
               if (i.type === 'companyCar' && i.bikRate != null) {
                 const taxable = i.annualValue * (i.bikRate / 100)
                 return <span key={i.id} className="mr-2">{i.name}: {formatCurrency(i.annualValue)} × {i.bikRate}% = {formatCurrency(taxable)}</span>

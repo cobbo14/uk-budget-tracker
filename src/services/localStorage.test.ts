@@ -225,6 +225,37 @@ describe('mergeWithDefaults', () => {
     expect(mergeWithDefaults(partial).settings.taxYear).toBe(DEFAULT_TAX_YEAR)
   })
 
+  describe('legacy "other" salary sacrifice migration', () => {
+    const sacrifice = (id: string, type: string, name: string) =>
+      ({ id, type, name, annualAmount: 1000, amountType: 'flat' })
+
+    it('maps childcare vouchers to the exempt type and everything else to an OpRA benefit', () => {
+      const merged = mergeWithDefaults({
+        incomeSources: [{
+          id: '1', name: 'Job', type: 'employment', grossAmount: 50000,
+          salarySacrificeItems: [
+            sacrifice('a', 'other', 'Childcare vouchers'),
+            sacrifice('b', 'other', 'Gym membership'),
+            sacrifice('c', 'pension', 'Salary Sacrifice Pension'),
+            sacrifice('d', 'cycleToWork', 'Cycle to Work'),
+          ],
+        }],
+      } as unknown as Partial<AppState>)
+      const types = merged.incomeSources[0].salarySacrificeItems?.map(i => i.type)
+      expect(types).toEqual(['childcareVouchers', 'otherBenefit', 'pension', 'cycleToWork'])
+      expect(merged.incomeSources[0].salarySacrificeItems?.[1].annualAmount).toBe(1000)
+    })
+
+    it('leaves sources without legacy items untouched', () => {
+      const source = {
+        id: '1', name: 'Job', type: 'employment', grossAmount: 50000,
+        salarySacrificeItems: [sacrifice('d', 'cycleToWork', 'Cycle to Work')],
+      }
+      const merged = mergeWithDefaults({ incomeSources: [source] } as unknown as Partial<AppState>)
+      expect(merged.incomeSources[0]).toBe(source)
+    })
+  })
+
   describe('per-source employer pension migration', () => {
     const employment = (over: Record<string, unknown> = {}) => ({
       id: '1', name: 'Job', type: 'employment', grossAmount: 60000, ...over,

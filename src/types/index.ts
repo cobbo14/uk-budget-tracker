@@ -1,6 +1,18 @@
 export type IncomeType = 'employment' | 'self-employment' | 'dividend' | 'rental' | 'bond' | 'savings' | 'pension'
 
-export type SalarySacrificeType = 'pension' | 'cycleToWork' | 'electricVehicle' | 'other'
+/** How each sacrifice type is taxed:
+ *  - pension, cycleToWork, electricVehicle (≤75g/km), childcareVouchers (legacy
+ *    schemes) are exempt from the optional remuneration (OpRA) rules — the
+ *    sacrifice saves Income Tax and NI
+ *  - holidayPurchase is a genuine pay reduction (buying extra leave) — saves both
+ *  - otherBenefit (gym, tech, health plans, cars >75g/km…) is caught by OpRA:
+ *    Income Tax is charged on the higher of the salary given up and the benefit's
+ *    taxable value, so only employee NI is saved
+ *  - 'other' is the pre-OpRA-modelling legacy type, migrated on load (see
+ *    mergeWithDefaults) and treated like otherBenefit if it ever reaches the engine */
+export type SalarySacrificeType =
+  | 'pension' | 'cycleToWork' | 'electricVehicle' | 'childcareVouchers'
+  | 'holidayPurchase' | 'otherBenefit' | 'other'
 
 export interface SalarySacrificeItem {
   id: string
@@ -11,6 +23,15 @@ export interface SalarySacrificeItem {
    *  'qualifying' = % of the job's auto-enrolment qualifying earnings
    *  (the £6,240–£50,270 band of gross pay incl. bonus, pre-sacrifice) */
   amountType?: 'flat' | 'percentage' | 'qualifying'
+  /** electricVehicle: the car's P11D value (list price incl. options). When set,
+   *  the engine adds the car benefit (P11D × BIK rate) to taxable income. */
+  p11dValue?: number
+  /** electricVehicle: BIK appropriate percentage override (%). Defaults to the
+   *  tax year's zero-emission rate (rules.evBikRate). */
+  bikRate?: number
+  /** otherBenefit: the benefit's own annual taxable (cash equivalent) value.
+   *  OpRA taxes the higher of this and the salary given up. */
+  benefitValue?: number
 }
 
 export type BenefitInKindType = 'companyCar' | 'privateHealthcare' | 'accommodation' | 'other'
@@ -191,6 +212,9 @@ export interface AppSettings {
   // matchCapPercent% of pre-sacrifice employment pay. SIPPs are not matched.
   employerMatchRate?: number        // 100 = £1 for £1
   employerMatchCapPercent?: number  // e.g. 5 = matches up to 5% of pay
+  // Share (0–100%) of the employer's NI saving on pension salary sacrifice
+  // that the employer adds to your pension
+  employerNiPassOnPercent?: number
   // SIPP (Self-Invested Personal Pension) — the amount you actually pay (net).
   // With 'percentage'/'qualifying' the value is a % that resolves to the net
   // amount paid; 'flat' (default) is a £ figure
@@ -231,6 +255,8 @@ export interface AppSettings {
   partnerIncome: number
   // Pension pot projection settings
   pensionProjection?: PensionProjectionSettings
+  // Salary Sacrifice Optimiser inputs (planning only — never affect the tax result)
+  sacrificePlanner?: SacrificePlannerSettings
 }
 
 export interface UIState {
@@ -255,6 +281,21 @@ export interface AppState {
 export interface Profile {
   id: string
   name: string
+}
+
+export type PayFrequency = 'monthly' | 'fourWeekly' | 'weekly'
+
+export interface SacrificePlannerSettings {
+  /** Employment to sacrifice from (defaults to the highest-paid job) */
+  targetSourceId?: string
+  /** Contracted hours, for the National Living Wage floor */
+  hoursPerWeek?: number
+  /** Optional take-home floor, £/month */
+  minMonthlyTakeHome?: number
+  /** How often the target job pays (for the in-year schedule) */
+  payFrequency?: PayFrequency
+  /** This year's bonus has already been paid (so can't be sacrificed) */
+  bonusPaid?: boolean
 }
 
 export interface TaxSummary {
@@ -311,6 +352,7 @@ export interface TaxSummary {
   blindPersonsAllowanceApplied: number
   // Pension Annual Allowance
   employerPensionFunding: number
+  employerNiPassOn: number           // employer NI saving on pension sacrifice paid into the pension
   employerMatchAmount: number        // resolved employer contribution (flat or % of eligible income)
   totalPensionFunding: number           // employee + employer contributions
   effectiveAnnualAllowance: number      // AA after taper (£60k → £10k)

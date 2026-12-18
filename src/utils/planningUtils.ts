@@ -343,7 +343,7 @@ export interface MethodComparison {
   cashPaid: number      // what leaves your pay/bank for the extra £G gross
   taxSaved: number      // vs current position (incl. NI where applicable)
   netCost: number       // reduction in net income
-  employerBonus: number // extra employer match unlocked
+  employerBonus: number // extra employer money unlocked (match + NI pass-on)
   note: string
 }
 
@@ -363,7 +363,10 @@ export function compareContributionMethods(
   const diff = (summary: TaxSummary) => ({
     taxSaved: Math.max(0, baseline.totalTax - summary.totalTax),
     netCost: baseline.netIncome - summary.netIncome,
-    employerBonus: Math.max(0, summary.employerMatchAmount - baseline.employerMatchAmount),
+    // Employer money unlocked: match, plus any NI saving passed on (sacrifice only)
+    employerBonus: Math.max(0,
+      (summary.employerMatchAmount + summary.employerNiPassOn)
+      - (baseline.employerMatchAmount + baseline.employerNiPassOn)),
   })
 
   // Salary sacrifice: add a flat pension sacrifice to the largest employment source

@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { useBudget } from '@/hooks/useBudget'
-import { calculateTax, resolveSalarySacrificeItem } from '@/utils/taxCalculations'
+import { calculateTax, resolveSalarySacrificeItem, sacrificeItemTaxableBenefit } from '@/utils/taxCalculations'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
@@ -147,12 +147,16 @@ export function SummaryView({ showMonthly, onShowMonthlyChange }: SummaryViewPro
         amount: resolveSalarySacrificeItem(i, s, rules),
       }))
     )
-    const bikItems = emp.flatMap(s =>
-      (s.benefitsInKind ?? []).map(i => ({
+    const bikItems = emp.flatMap(s => [
+      ...(s.benefitsInKind ?? []).map(i => ({
         name: i.name || i.type,
         amount: i.type === 'companyCar' && i.bikRate != null ? i.annualValue * (i.bikRate / 100) : i.annualValue,
-      }))
-    )
+      })),
+      // Taxable benefits created by sacrifice arrangements (EV car benefit, OpRA)
+      ...(s.salarySacrificeItems ?? [])
+        .map(i => ({ name: i.name || i.type, amount: sacrificeItemTaxableBenefit(i, s, rules) }))
+        .filter(i => i.amount > 0),
+    ])
 
     // Individual expenses sorted by annual amount (descending)
     const expItems = expenses

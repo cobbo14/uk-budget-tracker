@@ -27,6 +27,9 @@ interface SalarySacrificeFormItem {
   name: string
   annualAmount: string
   amountType: 'flat' | 'percentage' | 'qualifying'
+  p11dValue: string     // electricVehicle
+  bikRate: string       // electricVehicle override (%)
+  benefitValue: string  // otherBenefit
 }
 
 interface BenefitInKindFormItem {
@@ -84,15 +87,26 @@ const DEFAULT_FORM: FormState = {
 const SACRIFICE_TYPE_LABELS: Record<SalarySacrificeType, string> = {
   pension: 'Pension',
   cycleToWork: 'Cycle to Work',
-  electricVehicle: 'Electric Vehicle',
-  other: 'Other',
+  electricVehicle: 'Electric car (zero emission)',
+  childcareVouchers: 'Childcare vouchers (legacy scheme)',
+  holidayPurchase: 'Holiday purchase',
+  otherBenefit: 'Other benefit (gym, tech, health…)',
+  other: 'Other (legacy)',
 }
+
+/** Types offered in the picker: pension lives in Settings; 'other' is legacy */
+const PICKABLE_SACRIFICE_TYPES = (Object.keys(SACRIFICE_TYPE_LABELS) as SalarySacrificeType[])
+  .filter(t => t !== 'pension' && t !== 'other')
 
 const SACRIFICE_TYPE_DEFAULT_NAMES: Partial<Record<SalarySacrificeType, string>> = {
   pension: 'Salary Sacrifice Pension',
   cycleToWork: 'Cycle to Work',
   electricVehicle: 'Electric Vehicle',
+  childcareVouchers: 'Childcare vouchers',
+  holidayPurchase: 'Holiday purchase',
 }
+
+const emptySacrificeFields = { p11dValue: '', bikRate: '', benefitValue: '' }
 
 const BIK_TYPE_LABELS: Record<BenefitInKindType, string> = {
   companyCar: 'Company Car / Van',
@@ -169,6 +183,9 @@ export function IncomeFormDialog() {
             name: i.name,
             annualAmount: String(i.annualAmount),
             amountType: i.amountType ?? 'flat',
+            p11dValue: i.p11dValue != null ? String(i.p11dValue) : '',
+            bikRate: i.bikRate != null ? String(i.bikRate) : '',
+            benefitValue: i.benefitValue != null ? String(i.benefitValue) : '',
           })),
           heldPensionSacrifice: (source.salarySacrificeItems ?? []).filter(i => i.type === 'pension'),
           benefitsInKindItems: (source.benefitsInKind ?? []).map(i => ({
@@ -232,6 +249,20 @@ export function IncomeFormDialog() {
       }, 0) + form.heldPensionSacrifice.reduce((sum, i) =>
         sum + resolveSalarySacrificeItem(i, { grossAmount: gross, bonus: parseFloat(form.bonus) || 0 }, rules), 0)
       if (totalSacrifice > gross) errs.grossAmount = 'Total salary sacrifice cannot exceed gross amount'
+      for (const item of form.salarySacrificeItems) {
+        const nums = [item.p11dValue, item.benefitValue].filter(Boolean).map(parseFloat)
+        if (nums.some(n => isNaN(n) || n < 0)) {
+          errs.grossAmount = 'Salary sacrifice values must be valid positive amounts'
+          break
+        }
+        if (item.type === 'electricVehicle' && item.bikRate) {
+          const rate = parseFloat(item.bikRate)
+          if (isNaN(rate) || rate < 0 || rate > 37) {
+            errs.grossAmount = 'Electric car BIK rate must be between 0% and 37%'
+            break
+          }
+        }
+      }
     }
     if (form.type === 'employment' && form.benefitsInKindItems.length > 0) {
       for (const item of form.benefitsInKindItems) {
@@ -289,6 +320,10 @@ export function IncomeFormDialog() {
               name: i.name.trim() || (SACRIFICE_TYPE_DEFAULT_NAMES[i.type] ?? i.type),
               annualAmount: parseFloat(i.annualAmount) || 0,
               amountType: i.amountType,
+              p11dValue: i.type === 'electricVehicle' && i.p11dValue ? parseFloat(i.p11dValue) : undefined,
+              bikRate: i.type === 'electricVehicle' && i.p11dValue && i.bikRate ? parseFloat(i.bikRate) : undefined,
+              benefitValue: (i.type === 'otherBenefit' || i.type === 'other') && i.benefitValue
+                ? parseFloat(i.benefitValue) : undefined,
             })),
           ]
         : undefined,
@@ -470,7 +505,7 @@ export function IncomeFormDialog() {
               <div className="flex items-center justify-between">
                 <Label>
                   Salary Sacrifice Benefits
-                  <HelpTooltip content="Non-pension salary sacrifice benefits (cycle to work, electric vehicle, etc). They reduce your gross salary before tax and NI. Pension salary sacrifice is entered in Settings → Pension Contributions." />
+                  <HelpTooltip content="Non-pension salary sacrifice (cycle to work, electric car, holiday purchase, etc). Every type saves NI. Cycle to work, zero-emission cars, holiday purchase and legacy childcare vouchers also save Income Tax; most other benefits are taxed on the higher of the salary given up and the benefit's value (the optional remuneration rules). Pension salary sacrifice is entered in Settings → Pension Contributions." />
                 </Label>
                 <Button
                   type="button"
@@ -479,7 +514,7 @@ export function IncomeFormDialog() {
                   className="h-7 gap-1 text-xs"
                   onClick={() => set('salarySacrificeItems', [
                     ...form.salarySacrificeItems,
-                    { id: generateId(), type: 'other', name: '', annualAmount: '', amountType: 'flat' },
+                    { id: generateId(), type: 'otherBenefit', name: '', annualAmount: '', amountType: 'flat', ...emptySacrificeFields },
                   ])}
                 >
                   <Plus className="h-3 w-3" />
@@ -488,8 +523,9 @@ export function IncomeFormDialog() {
               </div>
               {form.salarySacrificeItems.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Reduces taxable salary and saves both Income Tax and NI.
-                  Pension salary sacrifice and employer contributions are managed in Settings → Pension Contributions.
+                  Always saves NI. Saves Income Tax too for cycle to work, zero-emission cars, holiday
+                  purchase and legacy childcare vouchers. Pension salary sacrifice and employer
+                  contributions are managed in Settings → Pension Contributions.
                 </p>
               )}
               {form.heldPensionSacrifice.length > 0 && (
@@ -525,8 +561,7 @@ export function IncomeFormDialog() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {(Object.keys(SACRIFICE_TYPE_LABELS) as SalarySacrificeType[])
-                            .filter(t => t !== 'pension')
+                          {[...PICKABLE_SACRIFICE_TYPES, ...(item.type === 'other' ? ['other' as const] : [])]
                             .map(t => (
                               <SelectItem key={t} value={t}>{SACRIFICE_TYPE_LABELS[t]}</SelectItem>
                             ))}
@@ -544,12 +579,12 @@ export function IncomeFormDialog() {
                       <X className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                  {item.type === 'other' && (
+                  {(item.type === 'otherBenefit' || item.type === 'other') && (
                     <div className="grid gap-1.5">
                       <Label className="text-xs">Benefit name</Label>
                       <Input
                         className="h-8"
-                        placeholder="e.g. Childcare vouchers"
+                        placeholder="e.g. Gym membership"
                         value={item.name}
                         onChange={e => set('salarySacrificeItems', form.salarySacrificeItems.map((it, i) =>
                           i === idx ? { ...it, name: e.target.value } : it
@@ -590,6 +625,93 @@ export function IncomeFormDialog() {
                       </p>
                     )}
                   </div>
+                  {item.type === 'electricVehicle' && (() => {
+                    const p11d = parseFloat(item.p11dValue) || 0
+                    const rate = item.bikRate ? parseFloat(item.bikRate) || 0 : rules.evBikRate * 100
+                    const hasCarBik = form.benefitsInKindItems.some(b => b.type === 'companyCar')
+                    return (
+                      <div className="grid gap-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="grid gap-1.5">
+                            <Label className="text-xs">
+                              Car P11D value (£)
+                              <HelpTooltip content="The car's list price including options (shown on your P11D or the lease quote). The car is a taxable benefit: P11D value × the BIK rate is added to your taxable income." />
+                            </Label>
+                            <Input
+                              className="h-8"
+                              type="number"
+                              min="0"
+                              placeholder="e.g. 40000"
+                              value={item.p11dValue}
+                              onChange={e => set('salarySacrificeItems', form.salarySacrificeItems.map((it, i) =>
+                                i === idx ? { ...it, p11dValue: e.target.value } : it
+                              ))}
+                            />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label className="text-xs">BIK rate (%)</Label>
+                            <Input
+                              className="h-8"
+                              type="number"
+                              min="0"
+                              max="37"
+                              step="1"
+                              placeholder={String(rules.evBikRate * 100)}
+                              value={item.bikRate}
+                              onChange={e => set('salarySacrificeItems', form.salarySacrificeItems.map((it, i) =>
+                                i === idx ? { ...it, bikRate: e.target.value } : it
+                              ))}
+                            />
+                          </div>
+                        </div>
+                        {p11d > 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            Taxable car benefit: £{p11d.toLocaleString('en-GB')} × {rate}% = £{(p11d * rate / 100).toLocaleString('en-GB', { maximumFractionDigits: 0 })}/yr
+                            {!item.bikRate && ` (zero-emission rate for ${rules.label})`}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-amber-600 dark:text-amber-400">
+                            Add the car&rsquo;s P11D value so its taxable benefit is included — otherwise
+                            enter the car under Benefits in Kind.
+                          </p>
+                        )}
+                        {p11d > 0 && hasCarBik && (
+                          <p className="text-xs text-amber-600 dark:text-amber-400">
+                            You also have a Company Car benefit below — remove it if it&rsquo;s this same
+                            car, or the benefit will be counted twice.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })()}
+                  {(item.type === 'otherBenefit' || item.type === 'other') && (
+                    <div className="grid gap-1.5">
+                      <Label className="text-xs">
+                        Benefit&rsquo;s taxable value (£/yr, optional)
+                        <HelpTooltip content="The benefit's cash equivalent, as your employer would report it on a P11D. Under the optional remuneration (OpRA) rules you're taxed on whichever is higher: this value or the salary you give up." />
+                      </Label>
+                      <Input
+                        className="h-8"
+                        type="number"
+                        min="0"
+                        placeholder="Defaults to the amount sacrificed"
+                        value={item.benefitValue}
+                        onChange={e => set('salarySacrificeItems', form.salarySacrificeItems.map((it, i) =>
+                          i === idx ? { ...it, benefitValue: e.target.value } : it
+                        ))}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Saves NI only — Income Tax is charged on the higher of the salary given up and the
+                        benefit&rsquo;s value, so don&rsquo;t also enter it under Benefits in Kind.
+                      </p>
+                    </div>
+                  )}
+                  {item.type === 'childcareVouchers' && (
+                    <p className="text-xs text-muted-foreground">
+                      Only schemes joined before October 2018. Tax-free up to £55/week (basic rate),
+                      £28 (higher) or £25 (additional) — enter only the exempt amount.
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

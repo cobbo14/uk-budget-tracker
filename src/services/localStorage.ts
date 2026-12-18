@@ -46,6 +46,7 @@ export const DEFAULT_STATE: AppState = {
     sippContributionType: 'flat',
     employerMatchRate: 0,
     employerMatchCapPercent: 0,
+    employerNiPassOnPercent: 0,
     pensionCarryForward: { threeYearsAgo: 0, twoYearsAgo: 0, oneYearAgo: 0 },
     studentLoanPlan: 'none',
     hasPostgradLoan: false,
@@ -124,6 +125,20 @@ export function mergeWithDefaults(partial: Partial<AppState>): AppState {
   // Migrate retired tax years (e.g. 2024-25) to the current default
   if (!TAX_RULES[merged.settings.taxYear]) {
     merged.settings = { ...merged.settings, taxYear: DEFAULT_TAX_YEAR }
+  }
+  // Migrate legacy 'other' salary sacrifice items. They used to be treated as
+  // saving Income Tax and NI, but most non-pension benefits are caught by the
+  // optional remuneration (OpRA) rules and save NI only. Legacy childcare
+  // voucher schemes are OpRA-exempt, so keep those as such (the old form
+  // suggested "Childcare vouchers" as the example name).
+  if (merged.incomeSources.some(s => s.salarySacrificeItems?.some(i => i.type === 'other'))) {
+    merged.incomeSources = merged.incomeSources.map(s => !s.salarySacrificeItems?.some(i => i.type === 'other') ? s : {
+      ...s,
+      salarySacrificeItems: (s.salarySacrificeItems ?? []).map(i => i.type !== 'other' ? i : {
+        ...i,
+        type: /childcare|voucher/i.test(i.name) ? 'childcareVouchers' as const : 'otherBenefit' as const,
+      }),
+    })
   }
   // Migrate per-source employer pension contributions into the global setting.
   // They have no per-source tax meaning (the engine sums them with the global
@@ -360,7 +375,7 @@ export function parseImportedState(json: string): Partial<AppState> | null {
     const s = parsed.settings as Record<string, unknown>
     const numericKeys = [
       'pensionContributionValue', 'employerPensionContributionValue', 'sippContribution',
-      'employerMatchRate', 'employerMatchCapPercent',
+      'employerMatchRate', 'employerMatchCapPercent', 'employerNiPassOnPercent',
       'giftAidDonations', 'numberOfChildren', 'seisInvestment', 'eisInvestment', 'vctInvestment',
       'capitalLossCarryForward', 'previousYearSaTaxBill', 'badrLifetimeUsed', 'partnerIncome',
       'transitionalProfitSpread',
@@ -369,6 +384,8 @@ export function parseImportedState(json: string): Partial<AppState> | null {
       if (key in s && typeof s[key] !== 'number') delete s[key]
     }
     if ('taxYear' in s && typeof s.taxYear !== 'string') delete s.taxYear
+    if ('sacrificePlanner' in s && (typeof s.sacrificePlanner !== 'object' || s.sacrificePlanner === null
+      || Array.isArray(s.sacrificePlanner))) delete s.sacrificePlanner
     return parsed as Partial<AppState>
   } catch {
     return null

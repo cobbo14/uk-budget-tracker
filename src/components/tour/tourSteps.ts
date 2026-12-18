@@ -97,6 +97,15 @@ export const TOUR_STEPS: TourStep[] = [
       "The Pension Optimiser recommends what to contribute and why — capturing your employer match, escaping the 60% zone, keeping Child Benefit and childcare support — shows the marginal relief on every extra pound, works out what you can afford, and compares salary sacrifice, net pay and SIPP routes.",
   },
   {
+    id: 'salary-sacrifice-optimiser',
+    tab: 'planning',
+    targetSelector: '[data-tour="salary-sacrifice-optimiser"]',
+    scrollToTarget: true,
+    title: 'Salary Sacrifice Optimiser',
+    description:
+      "Works out how much pay to sacrifice into your pension this tax year, counting taxable benefits like a company car toward your thresholds. It keeps you above the minimum wage, shows where each extra pound stops earning extra relief, and turns the yearly target into an amount per payslip — or a bonus sacrifice — for the rest of the year.",
+  },
+  {
     id: 'tab-settings',
     tab: 'settings',
     targetSelector: '[data-tour="tab-settings"]',

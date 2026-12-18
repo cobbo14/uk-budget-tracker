@@ -2,6 +2,7 @@ import { useBudget } from '@/hooks/useBudget'
 import { Button } from '@/components/ui/button'
 import { ThresholdWarnings } from './ThresholdWarnings'
 import { PensionOptimiser } from './PensionOptimiser'
+import { SalarySacrificeOptimiser } from './SalarySacrificeOptimiser'
 import { AnnualAllowancePanel } from './AnnualAllowancePanel'
 
 import { WhatIfCalculator } from './WhatIfCalculator'
@@ -28,6 +29,7 @@ export function PlanningView() {
             <li>• Threshold warnings (Personal Allowance, Higher Rate, HICBC)</li>
             <li>• Pension Annual Allowance check with carry-forward</li>
             <li>• Pension Optimiser — see tax saved at different contribution levels</li>
+            <li>• Salary Sacrifice Optimiser — how much to sacrifice this year, benefits included</li>
             <li>• Pension pot projection — compound growth to retirement with withdrawal tax</li>
             <li>• Tax year comparison — see how next year's rules affect your bill</li>
             <li>• Payslip reconciliation — compare calculated vs actual take-home</li>
@@ -48,6 +50,7 @@ export function PlanningView() {
           <div data-search="payments-on-account"><PaymentsOnAccount /></div>
           <div data-search="annual-allowance"><AnnualAllowancePanel /></div>
           <PensionOptimiser />
+          <div data-search="salary-sacrifice-optimiser"><SalarySacrificeOptimiser /></div>
           <div data-search="pension-projection"><PensionProjection /></div>
           <div data-search="tax-year-comparison"><TaxYearComparison /></div>
           <div data-search="payslip-reconciliation"><PayslipReconciliation /></div>

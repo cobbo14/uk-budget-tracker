@@ -18,6 +18,18 @@ export interface TaxRules {
   niUpperEarningsLimit: number
   niRateLower: number // between primary threshold and upper earnings limit
   niRateUpper: number // above upper earnings limit
+  niLowerEarningsLimit: number // annual LEL — earnings at/above it build a qualifying NI year
+  // Employer (secondary) Class 1 NI — used for the saving on salary sacrifice
+  employerNiRate: number
+  employerNiSecondaryThreshold: number
+  // Pension salary sacrifice above this (per employment, £/yr) is no longer
+  // relieved from NI. Infinity until the £2,000 cap from 6 Apr 2029.
+  pensionSacrificeNicCap: number
+  // National Living Wage (21+) hourly rate — salary sacrifice must not take
+  // cash pay below the minimum wage
+  nationalLivingWageHourly: number
+  // Company car BIK appropriate percentage for zero-emission cars
+  evBikRate: number
   // Self-Employment NI (Class 4)
   selfEmployedClass4LowerThreshold: number
   selfEmployedClass4UpperThreshold: number

@@ -93,15 +93,19 @@ const GUIDES: GuideEntry[] = [
     faqs: [
       {
         question: 'How much can I save with salary sacrifice?',
-        answer: 'Savings depend on your tax band. A basic-rate taxpayer sacrificing £5,000 saves around £600 in NI (8%) plus £1,000 in income tax. Higher-rate taxpayers save more — up to 42% combined tax and NI on each pound sacrificed.',
+        answer: 'Savings depend on your tax band. A basic-rate taxpayer sacrificing £5,000 saves £1,000 in income tax and £400 in NI (8%). Higher-rate taxpayers save 42p per £1 (40% tax + 2% NI), and those with adjusted net income between £100,000 and £125,140 save 62p.',
       },
       {
         question: 'Do I save National Insurance with salary sacrifice?',
-        answer: 'Yes. Unlike relief-at-source pension contributions, salary sacrifice reduces your gross pay before NI is calculated, so you save employee NI (8% in 2025/26) on the sacrificed amount. Your employer also saves 15% employer NI.',
+        answer: 'Yes. Unlike relief-at-source pension contributions, salary sacrifice reduces your gross pay before NI is calculated, so you save employee NI (8%, or 2% above £50,270) on the sacrificed amount. Your employer also saves 15% employer NI, and some pass that saving into your pension.',
       },
       {
         question: 'Who benefits most from salary sacrifice?',
-        answer: 'Higher and additional-rate taxpayers benefit most due to larger tax relief. Those earning just above £100,000 benefit enormously because sacrificing income below £125,140 restores the personal allowance, avoiding the 60% effective tax rate.',
+        answer: 'Higher and additional-rate taxpayers gain from larger tax relief, but those with adjusted net income just above £100,000 benefit most of all: sacrificing enough to bring it back to £100,000 restores the personal allowance, avoiding the 60% effective tax rate. Remember taxable benefits like a company car count toward that £100,000.',
+      },
+      {
+        question: 'Does salary sacrifice for a gym or tech scheme save tax?',
+        answer: 'Usually only NI. Under the optional remuneration rules, most benefits taken in exchange for salary are taxed on the higher of the salary given up and the benefit\'s value. Pensions, cycle to work, workplace childcare and cars emitting 75g/km or less are exempt, so they save Income Tax as well.',
       },
     ],
   },
@@ -633,7 +637,7 @@ export function GuideView() {
         <div className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground border-t pt-4">
           <span>Written by an <a href="#about" className="text-emerald-600 hover:underline">ACA &amp; CTA qualified accountant</a></span>
           <span className="hidden sm:inline">·</span>
-          <span>Last updated: March 2026</span>
+          <span>Last updated: December 2026</span>
           <span className="hidden sm:inline">·</span>
           <span>Sources: <a href="https://www.gov.uk/income-tax-rates" target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline">HMRC official rates</a></span>
         </div>

@@ -222,4 +222,14 @@ describe('compareContributionMethods', () => {
     expect(netPay.employerBonus).toBeCloseTo(5500, 2)
     expect(sipp.employerBonus).toBe(0)
   })
+
+  it('counts employer NI pass-on as employer money for salary sacrifice only', () => {
+    // £50,000 salary, extra £1,000 sacrifice, 100% pass-on of the 15% saving = £150
+    const [sacrifice, netPay, sipp] = compareContributionMethods(
+      1000, [employment(50000)], { ...baseSettings, employerNiPassOnPercent: 100 }, rules2627,
+    )
+    expect(sacrifice.employerBonus).toBeCloseTo(150, 2)
+    expect(netPay.employerBonus).toBe(0)
+    expect(sipp.employerBonus).toBe(0)
+  })
 })

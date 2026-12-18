@@ -42,6 +42,13 @@ CI (`.github/workflows/ci.yml`) runs lint + unit tests + build and the e2e suite
 - `src/utils/taxCalculations.ts` — central `calculateTax()` function
 - LRU cache (max 512 entries) to avoid recalculation in planning loops
 - Tax year rules in `src/taxRules/` — currently supports 2025-26 and 2026-27; retired years are migrated to the default in `mergeWithDefaults`
+- Salary sacrifice types are taxed differently (see `SalarySacrificeType` in `src/types/index.ts`): every type saves employee NI; pension, cycle-to-work, EV (≤75g/km), holiday purchase and legacy childcare vouchers also save Income Tax; `otherBenefit` is caught by OpRA (taxed on the higher of salary given up and benefit value). EV items with a `p11dValue` add the car BIK at `rules.evBikRate`. Legacy `'other'` items are migrated on load.
+- Employee NI is computed on annual totals per employment (an approximation — payroll charges it per pay period). Only the in-year sacrifice schedule (`src/utils/sacrificeSchedule.ts`) models per-period NI/student loan.
+
+### Salary Sacrifice Optimiser (Planning tab)
+- `src/utils/sacrificeOptimiser.ts` — pure functions: bounds (minimum-wage floor from `rules.nationalLivingWageHourly` × hours), breakpoints (ANI targets are exact because sacrifice reduces ANI £1-for-£1), presets (clear-traps / max-relief / fit-budget), relief curve (£200-multiple steps so HICBC 1% steps stay smooth), job comparison, taxable-benefit analysis. Every outcome is a full `calculateTax()` run on a modified income source.
+- `src/utils/sacrificeSchedule.ts` — turns a yearly target into a per-pay-period amount or bonus sacrifice for the rest of the year
+- Planner inputs persist in `settings.sacrificePlanner` (excluded from the tax cache key — never tax-affecting); pay periods elapsed and year-to-date sacrifice are session-only because a saved value goes stale
 
 ## Project structure
 
@@ -53,7 +60,7 @@ src/
     income/      — IncomeView, IncomeCard, IncomeFormDialog
     expenses/    — ExpensesView, ExpenseCard, ExpenseFormDialog, CategoryManagerDialog
     gains/       — GainsView, GainCard, GainFormDialog
-    planning/    — PensionOptimiser, WhatIfCalculator, PayslipReconciliation, etc.
+    planning/    — PensionOptimiser, SalarySacrificeOptimiser, SacrificeSchedule, WhatIfCalculator, PayslipReconciliation, etc.
     summary/     — SummaryView, IncomeAndTaxCharts
     guide/       — GuideView + 13 individual guide components
     settings/    — SettingsView
@@ -66,7 +73,7 @@ src/
   hooks/         — useBudget, useAppSettings, useIncomeSources, useExpenses, etc.
   taxRules/      — Tax year configs (types, per-year rules)
   types/         — Core TypeScript interfaces and enums
-  utils/         — taxCalculations, formatting, planningUtils, pensionProjection, exportUtils
+  utils/         — taxCalculations, formatting, planningUtils, pensionProjection, exportUtils, sacrificeOptimiser, sacrificeSchedule
   services/      — localStorage persistence + migration
   lib/           — cn() helper (clsx + tailwind-merge)
   constants/     — expenseCategories

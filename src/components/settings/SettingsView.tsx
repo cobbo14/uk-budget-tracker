@@ -682,6 +682,32 @@ export function SettingsView() {
                 </p>
               )}
             </div>
+            {/* Employer NI pass-on */}
+            <div className="grid gap-1.5 w-full max-w-xs sm:max-w-sm">
+              <Label htmlFor="employer-ni-pass-on">
+                Employer NI pass-on (optional)
+                <HelpTooltip content={`Your employer saves ${(rules.employerNiRate * 100).toFixed(0)}% National Insurance on every £1 of pension salary sacrifice. Some pass all or part of that saving into your pension — check your scheme booklet.`} />
+              </Label>
+              <div className="flex items-center gap-2 text-sm">
+                <Input
+                  id="employer-ni-pass-on"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="25"
+                  placeholder="0"
+                  className="w-20"
+                  value={settings.employerNiPassOnPercent || ''}
+                  onChange={e => update({ employerNiPassOnPercent: Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)) })}
+                />
+                <span className="text-muted-foreground whitespace-nowrap">% of the employer&rsquo;s NI saving</span>
+              </div>
+              {taxSummary.employerNiPassOn > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Adds £{Math.round(taxSummary.employerNiPassOn).toLocaleString()}/yr to your pension (counts toward the Annual Allowance).
+                </p>
+              )}
+            </div>
           </div>
 
           {/* MPAA toggle */}
